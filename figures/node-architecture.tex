@@ -1,0 +1,16 @@
+% Architecture of a simple peer node (included from body_matter/chap4.tex)
+\begin{tikzpicture}[
+	box/.style={draw, rounded corners, align=center, minimum width=3.6cm, minimum height=1.1cm}]
+	% the subsystems of the node
+	\node[box] (schema) at (0,0)    {Δημιουργία\\σχήματος};
+	\node[box] (data)   at (0,-1.8) {Ενσωμάτωση\\δεδομένων};
+	\node[box] (comm)   at (0,-3.6) {Επικοινωνία\\κόμβου};
+	\draw[->] (schema) -- (data);
+	\draw[->] (data) -- (comm);
+	% the node that contains them
+	\draw[dashed, rounded corners] (-2.3,0.85) rectangle (2.3,-4.45);
+	\node[anchor=south] at (0,0.9) {Απλός κόμβος};
+	% the administrator node
+	\node[box] (admin) at (6.5,-3.6) {Κόμβος\\διαχειριστής};
+	\draw[<->] (comm) -- (admin);
+\end{tikzpicture}

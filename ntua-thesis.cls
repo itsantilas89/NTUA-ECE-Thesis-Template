@@ -1,6 +1,6 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%
-%%	Template for typesetting Diploma Theses (pdfLaTeX version)
+%%	Template for typesetting Diploma Theses (LuaLaTeX version)
 %%
 %%	Evangelos Stamos , January 2019 - October 2020
 %%	(estamos@e-ce.uth.gr)
@@ -29,11 +29,18 @@
 
 \DeclareOption*{\PassOptionsToClass{\CurrentOption}{book}}
 \ProcessOptions
-\LoadClass[a4paper,11pt,english,greek,twoside]{book}
+\LoadClass[a4paper,10pt,english,greek,twoside]{book}
 
+% LuaLaTeX with Unicode fonts: Greek and Latin text can be mixed freely
+\RequirePackage{iftex}
+\RequireLuaTeX
 \usepackage[greek,english]{babel}
-\usepackage[utf8]{inputenc}
-\usepackage[LGR,T1]{fontenc}
+% detect the script of each word, so that it gets the right hyphenation rules
+\babelprovide[onchar=ids]{greek}
+\babelprovide[onchar=ids]{english}
+% no longer needed in new text, kept so that existing uses still work
+\providecommand{\textgreek}[1]{\foreignlanguage{greek}{#1}}
+\providecommand{\textlatin}[1]{\foreignlanguage{english}{#1}}
 % shortcuts for latin and greek text
 	\newcommand{\tl}[1]{\textlatin{#1}}
 	\newcommand{\tg}[1]{\textgreek{#1}}
@@ -204,14 +211,14 @@
     	            \message{LaTeX Warning: (ntua_thesis.cls): %
         			 Chapter color undefined. Using default.}%
         			 \typeout{ }%
-        			 \def\@chaptercolor{brown!60!red}
+        			 \def\@chaptercolor{black}
     	        \else
     	        \fi
     	        \ifx \@appendixcolor \@empty
     	            \message{LaTeX Warning: (ntua_thesis.cls): %
         			 Appendix color undefined. Using default.}%
         			 \typeout{ }%
-        			 \def\@appendixcolor{brown!60!orange}
+        			 \def\@appendixcolor{black}
     	        \else
     	        \fi
     	        \ifhyperrefoption
@@ -551,8 +558,7 @@
                 \@thesisPlaceDate
             %
             \fi
-            \new@tpage
-            \cleardoublepage
+            % The copyright page follows the 2nd title page directly (no blank page)
             \if@twoside\new@tpage
 		\ifnewlogooption
             		\vspace{-1cm}
@@ -602,13 +608,52 @@
 \usepackage{newfloat}
 \DeclareFloatingEnvironment[
     fileext=loi,
-    name=Eik'ona,
+    name=Εικόνα,
     placement=tbhp,
     within=chapter,
 ]{illustration}
     \addto\captionsgreek{%
-      \renewcommand\listillustrationname{Kat'alogoc Eik'onwn}%
+      \renewcommand\listillustrationname{Κατάλογος Εικόνων}%
       }
+
+% The 8-bit Kerkis definitions (used for math digits) shrink every size to 90%.
+% Use the true size below 11pt, to match the text.
+\ExplSyntaxOn
+\cs_new_protected:Npn \ntua_fullsize_font:nnn #1#2#3
+  {
+    \DeclareFontFamily {#1} {#2} { } % the Kerkis .fd files do not do this
+    \file_input:n { #3.fd }
+    \clist_map_inline:nn { m, b, bx, sb }
+      {
+        \clist_map_inline:nn { n, it, sl, ui, sc, sco, cal, kfn }
+          {
+            \tl_if_exist:cT { #1/#2/##1/####1 }
+              {
+                % pick up the font file name and declare the shape again
+                % (NFSS stores the whole definition as one token, hence the string)
+                \tl_set:Nx \l_tmpa_tl { \tl_to_str:c { #1/#2/##1/####1 } }
+                \regex_extract_once:nVNT
+                  { \[ 0\.90 \] \ * (\w+) } \l_tmpa_tl \l_tmpa_seq
+                  {
+                    \use:e
+                      {
+                        \exp_not:N \DeclareFontShape {#1} {#2} {##1} {####1}
+                          {
+                            <-11> \seq_item:Nn \l_tmpa_seq {2}
+                            <11-> s * [0.90] \seq_item:Nn \l_tmpa_seq {2}
+                          }
+                          { }
+                      }
+                  }
+              }
+          }
+      }
+  }
+\cs_new_protected:Npn \ntuafullsizekerkis
+  {
+    \ntua_fullsize_font:nnn { T1 }  { mak }   { t1mak }
+  }
+\ExplSyntaxOff
 
 % class options
 	\newif\ifnewlogooption
@@ -661,14 +706,12 @@
 		\translator{Διπλωματικη Εργασια}
 		\institution{Εθνικο Μετσοβιο Πολυτεχνειο}
 		\department{Σχολη Ηλεκτρολογων Μηχανικων και Μηχανικων Υπολογιστων}
-		\division{Τομεας}
 		\other{}	
 	\else
 		% More Names
 		\translator{Διπλωματική Εργασία}
 		\institution{Εθνικό Μετσόβιο Πολυτεχνείο}
 		\department{Σχολή Ηλεκτρολόγων Μηχανικών και Μηχανικών Υπολογιστών}
-		\division{Τομέας}
 		\other{}	
 	\fi
     \ifprinteroption
@@ -684,13 +727,45 @@
     	% do nothing
     \fi
 	\ifmodernoption
-	 	 \usepackage{amsmath,amsthm,amssymb,kmath,kerkis}
-         \usepackage[scaled=.75]{beramono}% scale tt font (url etc.)
+	 	 \usepackage{amsmath,amsthm,amssymb,kmath}
 	\else
 		\usepackage{amsmath}
 		\usepackage{amsthm}
 		\usepackage{amssymb}
 	\fi
+	% [no-math]: keep the math fonts as they are
+	\usepackage[no-math]{fontspec}
+	\ifmodernoption
+		% sizes of 11pt and above (headings) are set slightly smaller
+		\setmainfont{Kerkis}[
+			Extension = .otf, UprightFont = *, BoldFont = *-Bold,
+			ItalicFont = *-Italic, BoldItalicFont = *-BoldItalic,
+			SmallCapsFont = *-SmallCaps,
+			BoldFeatures = {SmallCapsFont = *-BoldSmallCaps},
+			SizeFeatures = {{Size = -11}, {Size = 11-, Scale = 0.9}}]
+		\setsansfont{KerkisSans}[
+			Extension = .otf, UprightFont = *, BoldFont = *-Bold,
+			ItalicFont = *-Italic, BoldItalicFont = *-BoldItalic,
+			SmallCapsFont = *-SmallCaps,
+			SizeFeatures = {{Size = -11}, {Size = 11-, Scale = 0.9}}]
+		% math digits still come from the 8-bit Kerkis fonts
+		\ntuafullsizekerkis
+		\SetMathAlphabet{\mathrm}{normal}{\encodingdefault}{\rmdefault}{m}{n}
+		\SetMathAlphabet{\mathbf}{normal}{\encodingdefault}{\rmdefault}{b}{n}
+		\SetMathAlphabet{\mathit}{normal}{\encodingdefault}{\rmdefault}{m}{it}
+		\SetMathAlphabet{\mathsf}{normal}{\encodingdefault}{\sfdefault}{m}{n}
+		\SetMathAlphabet{\mathtt}{normal}{\encodingdefault}{\ttdefault}{m}{n}
+	\else
+		\setmainfont{NewCM10}[
+			Extension = .otf, UprightFont = *-Book, BoldFont = *-Bold,
+			ItalicFont = *-BookItalic, BoldItalicFont = *-BoldItalic]
+	\fi
+	% code font with Greek letters (same design as Bera Mono)
+	\setmonofont{DejaVuSansMono.ttf}[
+		BoldFont = DejaVuSansMono-Bold.ttf,
+		ItalicFont = DejaVuSansMono-Oblique.ttf,
+		BoldItalicFont = DejaVuSansMono-BoldOblique.ttf,
+		Scale = 0.75]
 	% Index generation
 	\ifnoindexoption
 		\newcommand\printindices{}
@@ -766,11 +841,15 @@
         	\hypersetup%
 			{colorlinks=true, linkcolor=\@thesisurlcolor,%
             urlcolor=\@thesisurlcolor,pdfencoding=auto, %
-            citecolor=\@thesisurlcolor,pdfauthor={\@author},%
+            citecolor=\@thesisurlcolor,linktoc=all,pdfauthor={\@author},%
             pdftitle={\@title}, %
         	pdfcreator={ntua-thesis pdfLaTeX class (version \fileversion) %
             by Evangelos Stamos}}
         	\usepackage[all]{hypcap}
+            % black links in the table of contents and the lists of figures/tables
+            \let\ntua@starttoc\@starttoc
+            \def\@starttoc##1{\begingroup\hypersetup{linkcolor=black}%
+                \ntua@starttoc{##1}\endgroup}%
 		\else
         	%% The following macros remain in the auxiliary files even when
             %% hyperref is disabled, causing "undefined control sequence" errors.
@@ -784,7 +863,7 @@
         \else
 	 	 	\usepackage{background}
          	\backgroundsetup{%
-         	contents={\selectlanguage{greek}Diplwmatik'h Ergas'ia},%
+         	contents={\selectlanguage{greek}Διπλωματική Εργασία},%
          	angle=90, vshift=2.6cm,%
          	scale=3.4, color=gray}
         \fi
@@ -831,14 +910,14 @@
 
 \newcommand\declarationsingleauthor{%
 Με πλήρη επίγνωση των συνεπειών του νόμου περί πνευματικών δικαιωμάτων, δηλώνω ενυπογράφως
-ότι είμαι αποκλειστικός συγγραφέας της παρούσας Πτυχιακής Εργασίας, για την ολοκλήρωση της οποίας
+ότι είμαι αποκλειστικός/ή συγγραφέας της παρούσας Διπλωματικής Εργασίας, για την ολοκλήρωση της οποίας
 κάθε βοήθεια είναι πλήρως αναγνωρισμένη και αναφέρεται λεπτομερώς στην εργασία αυτή. Έχω
 αναφέρει πλήρως και με σαφείς αναφορές, όλες τις πηγές χρήσης δεδομένων, απόψεων, θέσεων και
 προτάσεων, ιδεών και λεκτικών αναφορών, είτε κατά κυριολεξία είτε βάσει επιστημονικής παράφρασης.
 Αναλαμβάνω την προσωπική και ατομική ευθύνη ότι σε περίπτωση αποτυχίας στην υλοποίηση των
-ανωτέρω δηλωθέντων στοιχείων, είμαι υπόλογος έναντι λογοκλοπής, γεγονός που σημαίνει αποτυχία
-στην Πτυχιακή μου Εργασία και κατά συνέπεια αποτυχία απόκτησης του Τίτλου Σπουδών, πέραν των
-λοιπών συνεπειών του νόμου περί πνευματικών δικαιωμάτων. Δηλώνω, συνεπώς, ότι αυτή η Πτυχιακή
+ανωτέρω δηλωθέντων στοιχείων, είμαι υπόλογος/η έναντι λογοκλοπής, γεγονός που σημαίνει αποτυχία
+στην Διπλωματική μου Εργασία και κατά συνέπεια αποτυχία απόκτησης του Τίτλου Σπουδών, πέραν των
+λοιπών συνεπειών του νόμου περί πνευματικών δικαιωμάτων. Δηλώνω, συνεπώς, ότι αυτή η Διπλωματική
 Εργασία προετοιμάστηκε και ολοκληρώθηκε από εμένα προσωπικά και αποκλειστικά και ότι,
 αναλαμβάνω πλήρως όλες τις συνέπειες του νόμου στην περίπτωση κατά την οποία αποδειχθεί,
 διαχρονικά, ότι η εργασία αυτή ή τμήμα της δεν μου ανήκει διότι είναι προϊόν λογοκλοπής άλλης
@@ -847,14 +926,14 @@
 
 \newcommand\declarationmultiauthors{%
 Με πλήρη επίγνωση των συνεπειών του νόμου περί πνευματικών δικαιωμάτων, δηλώνουμε ενυπογράφως
-ότι είμαστε αποκλειστικοί συγγραφείς της παρούσας Πτυχιακής Εργασίας, για την ολοκλήρωση της οποίας
+ότι είμαστε αποκλειστικοί/ές συγγραφείς της παρούσας Διπλωματικής Εργασίας, για την ολοκλήρωση της οποίας
 κάθε βοήθεια είναι πλήρως αναγνωρισμένη και αναφέρεται λεπτομερώς στην εργασία αυτή. Έχουμε
 αναφέρει πλήρως και με σαφείς αναφορές, όλες τις πηγές χρήσης δεδομένων, απόψεων, θέσεων και
 προτάσεων, ιδεών και λεκτικών αναφορών, είτε κατά κυριολεξία είτε βάσει επιστημονικής παράφρασης.
 Αναλαμβάνουμε την προσωπική και ατομική ευθύνη ότι σε περίπτωση αποτυχίας στην υλοποίηση των
-ανωτέρω δηλωθέντων στοιχείων, είμαστε υπόλογοι έναντι λογοκλοπής, γεγονός που σημαίνει αποτυχία
-στην Πτυχιακή μας Εργασία και κατά συνέπεια αποτυχία απόκτησης του Τίτλου Σπουδών, πέραν των
-λοιπών συνεπειών του νόμου περί πνευματικών δικαιωμάτων. Δηλώνουμε, συνεπώς, ότι αυτή η Πτυχιακή
+ανωτέρω δηλωθέντων στοιχείων, είμαστε υπόλογοι/ες έναντι λογοκλοπής, γεγονός που σημαίνει αποτυχία
+στην Διπλωματική μας Εργασία και κατά συνέπεια αποτυχία απόκτησης του Τίτλου Σπουδών, πέραν των
+λοιπών συνεπειών του νόμου περί πνευματικών δικαιωμάτων. Δηλώνουμε, συνεπώς, ότι αυτή η Διπλωματική
 Εργασία προετοιμάστηκε και ολοκληρώθηκε από εμάς προσωπικά και αποκλειστικά και ότι,
 αναλαμβάνουμε πλήρως όλες τις συνέπειες του νόμου στην περίπτωση κατά την οποία αποδειχθεί,
 διαχρονικά, ότι η εργασία αυτή ή τμήμα της δεν μας ανήκει διότι είναι προϊόν λογοκλοπής άλλης
@@ -946,7 +1025,7 @@
     ερευνητικής φύσης, υπό την προϋπόθεση να αναφέρεται η πηγή προέλευσης και να
     διατηρείται το παρόν μήνυμα.  
     \\[12pt]
-    Το περιεχόμενο αυτής της εργασίας δεν απηχεί απαραίτητα τις απόψεις του Τμήματος, του Επιβλέποντα, ή της επιτροπής που την ενέκρινε. 
+    Το περιεχόμενο αυτής της εργασίας δεν απηχεί απαραίτητα τις απόψεις του Τμήματος, του/της Επιβλέποντα/Επιβλέπουσας, ή της επιτροπής που την ενέκρινε. 
     \\[20pt]
     \textcolor{\colouredtextcolor}{\textbf{ΔΗΛΩΣΗ ΜΗ ΛΟΓΟΚΛΟΠΗΣ ΚΑΙ ΑΝΑΛΗΨΗΣ ΠΡΟΣΩΠΙΚΗΣ ΕΥΘΥΝΗΣ}}
     \\
@@ -1009,14 +1088,14 @@
         }
     	\fancyfoot[LO]{%
         	\textcolor{\@chaptercolor}%
-            {\selectlanguage{greek}\textit{Diplwmatik'h Ergas'ia}}
+            {\selectlanguage{greek}\textit{Διπλωματική Εργασία}}
         } 
     	\fancyfoot[LE]{%
         	\colorbox{\@chaptercolor}{\color{white}\textbf{\thepage}}
         }
     	\fancyfoot[RE]{%
         	\textcolor{\@chaptercolor}%
-            {\selectlanguage{greek}\textit{Diplwmatik'h Ergas'ia}}
+            {\selectlanguage{greek}\textit{Διπλωματική Εργασία}}
         }       
     \else
     	\fancyfoot[LE,RO]{%
@@ -1045,14 +1124,14 @@
         }
     	\fancyfoot[LO]{%
         	\textcolor{\@chaptercolor}%
-            {\selectlanguage{greek}\textit{Diplwmatik'h Ergas'ia}}
+            {\selectlanguage{greek}\textit{Διπλωματική Εργασία}}
         } 
     	\fancyfoot[LE]{%
         	\colorbox{\@chaptercolor}{\color{white}\textbf{\thepage}}
         }
     	\fancyfoot[RE]{%
         	\textcolor{\@chaptercolor}%
-            {\selectlanguage{greek}\textit{Diplwmatik'h Ergas'ia}}
+            {\selectlanguage{greek}\textit{Διπλωματική Εργασία}}
         }
     \else
     	\fancyfoot[LE,RO]{%
@@ -1060,7 +1139,7 @@
         }
     \fi  
   \else
-  	\fancyfoot[RO]{\tikz\node[fill=\@chaptercolor] (0,0)%
+  	\fancyfoot[LE,RO]{\tikz\node[fill=\@chaptercolor] (0,0)%
     {\color{white}\textbf{\thepage}};}
   \fi
   }
@@ -1156,23 +1235,30 @@
 
 % Misc
 
-\AtEndDocument{\subparagraph{}\label{lastback}}
 \let\oldbibliography\bibliography
 \renewcommand\bibliography[1]{%
-	\cleardoublepage%
+	\cleardoublepage% always starts on an odd page
     \ifhyperrefoption%
         \bookmarksetup{startatroot}%
-	\else%
-		% do nothing
+        \phantomsection%
 	\fi%
-	\oldbibliography{#1}%
-    \addtocontents{toc}{\bigskip}%
+    \addtocontents{toc}{\protect\bigskip}%
 	\addcontentsline{toc}{chapter}{Βιβλιογραφία}%
+    % typeset the entries as English; Greek fields are marked with \textgreek
+    \begingroup%
+        \selectlanguage{english}%
+        \def\bibname{\foreignlanguage{greek}{Βιβλιογραφία}}%
+        % compact list: single line spacing, no gap between entries
+        \def\BIBdecl{\linespread{1}\selectfont%
+            \setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}}%
+	    \oldbibliography{#1}%
+        \par%
+    \endgroup%
 }
 
 %% Dedication
 \newcommand{\thesisDedication}[1]{%
-	\cleardoublepage
+	\clearpage
 	\thispagestyle{empty}
     ~\\
     \vfill
@@ -1294,7 +1380,7 @@
                 	{\fontsize{9}{10.8}\selectfont \textbf{#1} \fontsize{7}%
                     {8.4}\selectfont};   
 	            \path [decorate,decoration={raise=-1ex, text along path, reverse path, %
-                text align={center}, text={ETHNIKO METSOBIO POLUTEQNEIO - SQOLH HLEKTROLOGWN MHXANIKWN KAI MHXANIKWN UPOLOGISTWN}}] (4.7cm,-2.8cm) %
+                text align={center}, text={ΕΘΝΙΚΟ ΜΕΤΣΟΒΙΟ ΠΟΛΥΤΕΧΝΕΙΟ - ΣΧΟΛΗ ΗΛΕΚΤΡΟΛΟΓΩΝ ΜΗΧΑΝΙΚΩΝ ΚΑΙ ΜΗΧΑΝΙΚΩΝ ΥΠΟΛΟΓΙΣΤΩΝ}}] (4.7cm,-2.8cm) %
                 arc (-30:210:5.45cm) ;
 	        \end{tikzpicture}
 	        };
@@ -1336,7 +1422,7 @@
                 	{\fontsize{9}{10.8}\selectfont \textbf{#1} \fontsize{7}%
                     	{8.4}\selectfont};   
 	          	\path [decorate,decoration={raise=-1ex, text along path, %
-                    reverse path, text align={center}, text={ETHNIKO METSOBIO POLUTEQNEIO - SQOLH HLEKTROLOGWN MHXANIKWN KAI MHXANIKWN UPOLOGISTWN}}]%
+                    reverse path, text align={center}, text={ΕΘΝΙΚΟ ΜΕΤΣΟΒΙΟ ΠΟΛΥΤΕΧΝΕΙΟ - ΣΧΟΛΗ ΗΛΕΚΤΡΟΛΟΓΩΝ ΜΗΧΑΝΙΚΩΝ ΚΑΙ ΜΗΧΑΝΙΚΩΝ ΥΠΟΛΟΓΙΣΤΩΝ}}]%
                     (4.7cm,-2.8cm) arc (-30:210:5.45cm);%
 	        \end{tikzpicture}
 	      };
@@ -1457,9 +1543,9 @@
 			{\Large{\chaptertitlename} \hspace{3pt}%
             		\colorbox{\titlefillcolor}{%
             		\chapternumberfontsize{\textcolor{white}{\thechapter}}}% 
-                \\[12pt]
+                \\[-2pt] % gap between the chapter number and its title
                 \huge \textscale{\chapterTitleScaleFactor}{#1}
-     		} % label 
+     		} % label
 			{0pt} % sep
 			{
     			\vspace{-10pt}
@@ -1483,7 +1569,8 @@
 			[
 				%nothing
 			] % after-code 
-		\titlespacing{\chapter}{0pt}{35pt}{20pt}% 
+		% arguments: left, gap above the chapter number, gap below the title's rule
+		\titlespacing{\chapter}{0pt}{0pt}{4pt}%
 		\titlespacing{name=\chapter,numberless}{0pt}{35pt}{10pt}% 
     \else       
 		\titleformat{\chapter}[block]
@@ -1608,23 +1695,22 @@
 
 % Format Appendices
 	\newcommand\appendices{%
-    	\typesetappendicestrue%
+    	\cleardoublepage% the appendices start on an odd page
     	\ifhyperrefoption%
         	\bookmarksetup{startatroot}%
 		\else%
 			% do nothing
 		\fi%
 	\edef\colouredtextcolor{\appendixcolouredtextcolor}%
-    \part*{Παραρτήματα}
-    \ifplainoption\else\phantomsection\fi%
     \appendix%
+    % plain-ASCII link names, so that the Greek appendix letters do not break links
+    \renewcommand\theHchapter{appendix.\arabic{chapter}}%
     \edef\titlefillcolor{\@appendixcolor}%
 		\ifmodernoption%
 	 	 	\renewcommand\titlefontsize{\Large}%
 		\else%
 			\renewcommand\titlefontsize{\normalsize}%
 		\fi%
-    \typesetappendicesfalse%
 	}
 
 % Define Custom Colors
@@ -1637,7 +1723,7 @@
 \usepackage{indentfirst}
 \usepackage{verbatim}
 \usepackage{latexsym}
-\bibliographystyle{ntua}
+\bibliographystyle{IEEEtran}
 \usepackage{hyphenat}
 
 % Name Definitions
@@ -1715,27 +1801,34 @@
 
 % Add some extra space between numbers and captions 
 % in list of figures/tables/illustrations
-\makeatletter
      \renewcommand*\l@figure{\@dottedtocline{1}{1em}{3.2em}}
      \renewcommand*\l@table{\@dottedtocline{1}{1em}{3.2em}}
      \renewcommand*\l@illustration{\@dottedtocline{1}{1em}{3.2em}}
-\makeatother
+
+% An intentionally empty page (no header, footer or page number)
+\newcommand\blankpage{%
+    \clearpage%
+    \thispagestyle{empty}%
+    \null%
+    \newpage%
+}
+
+\newcommand\ntua@compacttable[1]{%
+    \AtBeginEnvironment{#1}{\linespread{1}\selectfont}%
+}
 
 % Handle front- main- matter
+% Page numbering runs continuously from the first page after the copyright page,
+% so that odd page numbers are always right-hand pages.
 \newcommand\beginfrontmatter{%
-	\ifhyperrefoption
-		\mainmatter
-	\else
-		\frontmatter
-	\fi
+	\mainmatter%
+    % sections and chapters no longer force an odd page; blank pages are
+    % placed with \blankpage, \cleardoublepage is used by bibliography/appendices
+    \@openrightfalse%
+    % compact tables: single line spacing
+    \forcsvlist\ntua@compacttable{tabular,tabular*,tabularx,longtable}%
 }
-\newcommand\beginmainmatter{%
-	\ifhyperrefoption
-		% do nothing
-	\else
-		\mainmatter
-	\fi	
-}
+\newcommand\beginmainmatter{}
 
 % Historiated initial option
 \newcommand\InitialCharacter{}

@@ -1,0 +1,6 @@
+# Latex artifacts
+out/*
+pyrforos-eps-converted-to.pdf
+
+# VS-Code artifacts
+.vscode/*
